@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kişisel Bütçe Takibi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body { background-color: #f5f6fa; }
+      .card { border: none; border-radius: 1rem; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+      .balance-card { background: linear-gradient(135deg, #2ecc71, #27ae60); color: #fff; }
+      .summary-card { background: #fff; }
+      footer { font-size: 0.85rem; color: #7f8c8d; }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+      <div class="container">
+        <a class="navbar-brand fw-semibold" href="#">Bütçe Panosu</a>
+      </div>
+    </nav>
+
+    <div class="container pb-5">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="row mb-3">
+            <div class="col-lg-8 mx-auto">
+              {% for kategori, mesaj in messages %}
+                <div class="alert alert-{{ kategori }} alert-dismissible fade show" role="alert">
+                  {{ mesaj }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <div class="row g-4 mb-4">
+        <div class="col-lg-4">
+          <div class="card balance-card h-100">
+            <div class="card-body">
+              <h5 class="card-title">Toplam Bakiye</h5>
+              <p class="display-5 fw-bold">{{ toplam_bakiye|tl }}</p>
+              <div class="d-flex justify-content-between">
+                <span>Toplam Gelir</span>
+                <span>{{ toplam_gelir|tl }}</span>
+              </div>
+              <div class="d-flex justify-content-between">
+                <span>Toplam Gider</span>
+                <span>{{ toplam_gider|tl }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-8">
+          <div class="card summary-card h-100">
+            <div class="card-body">
+              <h5 class="card-title">Aylık Özet</h5>
+              <div class="table-responsive">
+                <table class="table align-middle">
+                  <thead>
+                    <tr>
+                      <th>Ay</th>
+                      <th>Gelir</th>
+                      <th>Gider</th>
+                      <th>Net</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% if aylik_ozet %}
+                      {% for satir in aylik_ozet %}
+                        <tr>
+                          <td>{{ satir.ay }}</td>
+                          <td class="text-success">{{ satir.gelir|default(0)|tl }}</td>
+                          <td class="text-danger">{{ satir.gider|default(0)|tl }}</td>
+                          <td>{{ (satir.gelir|default(0) - satir.gider|default(0))|tl }}</td>
+                        </tr>
+                      {% endfor %}
+                    {% else %}
+                      <tr>
+                        <td colspan="4" class="text-center text-muted">Henüz kayıtlı bir işlem yok.</td>
+                      </tr>
+                    {% endif %}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div class="card-body">
+              <h5 class="card-title">Kategori Ekle</h5>
+              <form method="post" action="{{ url_for('kategori_ekle') }}" class="needs-validation" novalidate>
+                <div class="mb-3">
+                  <label for="kategori_adi" class="form-label">Kategori Adı</label>
+                  <input type="text" class="form-control" id="kategori_adi" name="kategori_adi" required>
+                  <div class="invalid-feedback">Kategori adı zorunludur.</div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Tür</label>
+                  <select class="form-select" name="kategori_turu" required>
+                    <option value="" selected disabled>Seçiniz</option>
+                    <option value="Gelir">Gelir</option>
+                    <option value="Gider">Gider</option>
+                  </select>
+                  <div class="invalid-feedback">Lütfen tür seçiniz.</div>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Kaydet</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div class="card-body">
+              <h5 class="card-title">İşlem Ekle</h5>
+              <form method="post" action="{{ url_for('islem_ekle') }}" class="needs-validation" novalidate>
+                <div class="mb-3">
+                  <label for="kategori_id" class="form-label">Kategori</label>
+                  <select class="form-select" id="kategori_id" name="kategori_id" required>
+                    <option value="" selected disabled>Seçiniz</option>
+                    {% if gelir_kategorileri %}
+                      <optgroup label="Gelir Kategorileri">
+                        {% for kategori in gelir_kategorileri %}
+                          <option value="{{ kategori.id }}">{{ kategori.name }}</option>
+                        {% endfor %}
+                      </optgroup>
+                    {% endif %}
+                    {% if gider_kategorileri %}
+                      <optgroup label="Gider Kategorileri">
+                        {% for kategori in gider_kategorileri %}
+                          <option value="{{ kategori.id }}">{{ kategori.name }}</option>
+                        {% endfor %}
+                      </optgroup>
+                    {% endif %}
+                  </select>
+                  <div class="invalid-feedback">Kategori seçmelisiniz.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="tutar" class="form-label">Tutar</label>
+                  <input type="number" step="0.01" min="0" class="form-control" id="tutar" name="tutar" required>
+                  <div class="invalid-feedback">Geçerli bir tutar girin.</div>
+                </div>
+                <div class="mb-3">
+                  <label for="tarih" class="form-label">Tarih</label>
+                  <input type="date" class="form-control" id="tarih" name="tarih">
+                </div>
+                <div class="mb-3">
+                  <label for="aciklama" class="form-label">Açıklama</label>
+                  <textarea class="form-control" id="aciklama" name="aciklama" rows="2" placeholder="Opsiyonel"></textarea>
+                </div>
+                <button type="submit" class="btn btn-success w-100">İşlem Ekle</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-4">
+          <div class="card h-100">
+            <div class="card-body">
+              <h5 class="card-title">Son İşlemler</h5>
+              <div class="list-group list-group-flush">
+                {% if son_islemler %}
+                  {% for islem in son_islemler %}
+                    <div class="list-group-item">
+                      <div class="d-flex justify-content-between">
+                        <div>
+                          <div class="fw-semibold">{{ islem.category.name }} · {{ islem.type }}</div>
+                          <small class="text-muted">{{ islem.description or 'Açıklama yok' }}</small>
+                        </div>
+                        <div class="text-end">
+                          <div class="fw-bold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}">
+                            {{ (islem.amount if islem.type == 'Gelir' else -islem.amount)|tl }}
+                          </div>
+                          <small class="text-muted">{{ islem.date.strftime('%d.%m.%Y') }}</small>
+                        </div>
+                      </div>
+                    </div>
+                  {% endfor %}
+                {% else %}
+                  <div class="list-group-item text-muted">Henüz işlem eklenmedi.</div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="text-center mt-5">
+        <p>Verilerinizi yerel cihazınızda saklamak için SQLite kullanılır. Uygulama tamamen yereldir.</p>
+      </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      (() => {
+        'use strict';
+        const forms = document.querySelectorAll('.needs-validation');
+        Array.from(forms).forEach(form => {
+          form.addEventListener('submit', event => {
+            if (!form.checkValidity()) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+            form.classList.add('was-validated');
+          }, false);
+        });
+      })();
+    </script>
+  </body>
+</html>
