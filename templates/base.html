@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="tr" data-bs-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Butce Takip{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    {% block extra_head %}{% endblock %}
+    <style>
+      :root {
+        --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        --gradient-success: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        --gradient-danger: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        --gradient-info: linear-gradient(135deg, #2196f3 0%, #21cbf3 100%);
+        --gradient-warning: linear-gradient(135deg, #f7971e 0%, #ffd200 100%);
+        --card-shadow: 0 8px 32px rgba(0,0,0,0.08);
+        --card-hover-shadow: 0 12px 40px rgba(0,0,0,0.15);
+        --glass-bg: rgba(255,255,255,0.85);
+        --glass-border: rgba(255,255,255,0.3);
+      }
+
+      [data-bs-theme="dark"] {
+        --glass-bg: rgba(30,30,46,0.85);
+        --glass-border: rgba(255,255,255,0.08);
+        --card-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        --card-hover-shadow: 0 12px 40px rgba(0,0,0,0.4);
+      }
+
+      body {
+        background: #f0f2f5;
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        transition: background 0.3s ease;
+      }
+
+      [data-bs-theme="dark"] body {
+        background: #1a1a2e;
+      }
+
+      .navbar {
+        background: var(--gradient-primary) !important;
+        box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+        backdrop-filter: blur(10px);
+      }
+      .navbar-brand { font-weight: 700; letter-spacing: -0.5px; }
+
+      .card-section {
+        border: none;
+        border-radius: 16px;
+        box-shadow: var(--card-shadow);
+        background: var(--glass-bg);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+      .card-section:hover {
+        box-shadow: var(--card-hover-shadow);
+      }
+      .card-section .card-header {
+        background: transparent;
+        border-bottom: 1px solid rgba(128,128,128,0.15);
+        padding: 1.2rem 1.5rem;
+        font-weight: 700;
+        font-size: 1rem;
+      }
+
+      .stat-card {
+        border: none;
+        border-radius: 16px;
+        box-shadow: var(--card-shadow);
+        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s;
+        overflow: hidden;
+        background: var(--glass-bg);
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+      }
+      .stat-card:hover {
+        transform: translateY(-6px);
+        box-shadow: var(--card-hover-shadow);
+      }
+      .stat-card .card-body { padding: 1.5rem; }
+      .stat-card .stat-icon {
+        width: 56px; height: 56px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.5rem; color: #fff; flex-shrink: 0;
+      }
+      .stat-card .stat-value {
+        font-size: 1.6rem; font-weight: 800;
+        letter-spacing: -0.5px; line-height: 1.2;
+      }
+      .stat-card .stat-label {
+        font-size: 0.82rem; text-transform: uppercase;
+        letter-spacing: 0.5px; opacity: 0.7; font-weight: 600;
+      }
+
+      .form-control:focus, .form-select:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+      }
+
+      .btn-gradient-primary {
+        background: var(--gradient-primary);
+        border: none; color: #fff; font-weight: 600;
+        border-radius: 10px; padding: 0.6rem 1.2rem;
+        transition: opacity 0.2s, transform 0.1s;
+      }
+      .btn-gradient-primary:hover { opacity: 0.9; color: #fff; }
+      .btn-gradient-primary:active { transform: scale(0.97); }
+
+      .btn-gradient-success {
+        background: var(--gradient-success);
+        border: none; color: #fff; font-weight: 600;
+        border-radius: 10px; padding: 0.6rem 1.2rem;
+      }
+      .btn-gradient-success:hover { opacity: 0.9; color: #fff; }
+
+      .badge-gelir { background: rgba(17,153,142,0.12); color: #11998e; font-weight: 600; }
+      .badge-gider { background: rgba(235,51,73,0.12); color: #eb3349; font-weight: 600; }
+
+      .category-tag {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 12px; border-radius: 20px;
+        font-size: 0.78rem; font-weight: 600;
+      }
+
+      .empty-state {
+        padding: 2.5rem; text-align: center; color: #aaa;
+      }
+      .empty-state i { font-size: 2.5rem; margin-bottom: 0.5rem; display: block; }
+
+      .transaction-item {
+        border: none; border-bottom: 1px solid rgba(128,128,128,0.1);
+        padding: 1rem 1.5rem; transition: background 0.15s;
+      }
+      .transaction-item:hover { background: rgba(102, 126, 234, 0.04); }
+      .transaction-item:last-child { border-bottom: none; }
+
+      .delete-btn { opacity: 0; transition: opacity 0.15s; }
+      .transaction-item:hover .delete-btn { opacity: 1; }
+
+      .chart-container { position: relative; height: 280px; }
+
+      .filter-bar {
+        background: var(--glass-bg);
+        border-radius: 16px;
+        box-shadow: var(--card-shadow);
+        padding: 1.2rem 1.5rem;
+        backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border);
+      }
+
+      .table th {
+        font-size: 0.8rem; text-transform: uppercase;
+        letter-spacing: 0.5px; color: #888; font-weight: 600;
+      }
+
+      .pagination .page-link {
+        border-radius: 8px; margin: 0 2px; border: none; color: #667eea;
+      }
+      .pagination .page-item.active .page-link {
+        background: var(--gradient-primary); border: none;
+      }
+
+      .theme-toggle {
+        width: 40px; height: 40px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.25);
+        color: #fff; cursor: pointer; transition: all 0.3s;
+        font-size: 1.1rem;
+      }
+      .theme-toggle:hover {
+        background: rgba(255,255,255,0.25);
+        transform: rotate(30deg);
+      }
+
+      .fade-in { animation: fadeIn 0.5s ease-out; }
+      .fade-in-up { animation: fadeInUp 0.6s ease-out; }
+      .fade-in-delay-1 { animation-delay: 0.1s; animation-fill-mode: both; }
+      .fade-in-delay-2 { animation-delay: 0.2s; animation-fill-mode: both; }
+      .fade-in-delay-3 { animation-delay: 0.3s; animation-fill-mode: both; }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(20px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      @media (max-width: 768px) {
+        .stat-card .stat-value { font-size: 1.2rem; }
+        .chart-container { height: 220px; }
+        .stat-card .stat-icon { width: 44px; height: 44px; font-size: 1.2rem; }
+      }
+
+      .pulse { animation: pulse 2s infinite; }
+      @keyframes pulse {
+        0% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0.4); }
+        70% { box-shadow: 0 0 0 10px rgba(102, 126, 234, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(102, 126, 234, 0); }
+      }
+
+      {% block extra_css %}{% endblock %}
+    </style>
+  </head>
+  <body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center" href="{{ url_for('index') }}">
+          <i class="bi bi-wallet2 me-2"></i>Butce Takip
+        </a>
+        <div class="d-flex align-items-center gap-2">
+          {% block nav_buttons %}{% endblock %}
+          <button class="theme-toggle" onclick="toggleTheme()" title="Tema Degistir" id="themeToggle">
+            <i class="bi bi-moon-stars-fill"></i>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container pb-5">
+
+      <!-- Flash Messages -->
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for kategori, mesaj in messages %}
+            <div class="alert alert-{{ kategori }} alert-dismissible fade show fade-in mb-3" role="alert">
+              <i class="bi bi-{% if kategori == 'success' %}check-circle{% elif kategori == 'danger' %}exclamation-triangle{% elif kategori == 'warning' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
+              {{ mesaj }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+
+      <footer class="text-center mt-5 mb-3">
+        <small class="text-muted">
+          <i class="bi bi-shield-lock me-1"></i>Verileriniz yerel SQLite veritabaninda guvenle saklanir.
+        </small>
+      </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      // Dark Mode Toggle
+      function toggleTheme() {
+        const html = document.documentElement;
+        const current = html.getAttribute('data-bs-theme');
+        const next = current === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-bs-theme', next);
+        localStorage.setItem('theme', next);
+        updateThemeIcon(next);
+      }
+
+      function updateThemeIcon(theme) {
+        const icon = document.querySelector('#themeToggle i');
+        icon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill';
+      }
+
+      // Restore saved theme
+      (function() {
+        const saved = localStorage.getItem('theme');
+        if (saved) {
+          document.documentElement.setAttribute('data-bs-theme', saved);
+          updateThemeIcon(saved);
+        }
+      })();
+
+      // Form validation
+      (() => {
+        'use strict';
+        document.querySelectorAll('.needs-validation').forEach(form => {
+          form.addEventListener('submit', e => {
+            if (!form.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
+            form.classList.add('was-validated');
+          }, false);
+        });
+      })();
+
+      // Auto-dismiss alerts after 4 seconds
+      document.querySelectorAll('.alert-dismissible').forEach(alert => {
+        setTimeout(() => {
+          const bsAlert = bootstrap.Alert.getOrCreateInstance(alert);
+          bsAlert.close();
+        }, 4000);
+      });
+    </script>
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>

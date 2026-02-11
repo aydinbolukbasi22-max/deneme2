@@ -1,17 +1,25 @@
 import os
+import csv
+import io
 from datetime import datetime, date
 
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
-from sqlalchemy import create_engine, func, case, extract
+from flask import (
+    Flask, render_template, request, redirect, url_for, flash,
+    jsonify, make_response, abort
+)
+from sqlalchemy import create_engine, func, case, extract, Index
 from sqlalchemy.orm import scoped_session, sessionmaker, relationship
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy import Column, Integer, String, Float, Date, ForeignKey
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DATABASE_URL = f"sqlite:///{os.path.join(BASE_DIR, 'butce.db')}"
+DATABASE_URL = os.environ.get(
+    'DATABASE_URL',
+    f"sqlite:///{os.path.join(BASE_DIR, 'butce.db')}"
+)
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'gizli-anahtar'
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'gizli-anahtar-degistir')
 
 engine = create_engine(
     DATABASE_URL, connect_args={"check_same_thread": False}, echo=False
@@ -20,6 +28,8 @@ SessionLocal = scoped_session(sessionmaker(bind=engine))
 Base = declarative_base()
 
 
+# ─── Models ──────────────────────────────────────────────────────────────────
+
 class Category(Base):
     __tablename__ = 'categories'
 
@@ -27,7 +37,9 @@ class Category(Base):
     name = Column(String(100), nullable=False, unique=True)
     type = Column(String(10), nullable=False)
 
-    transactions = relationship('Transaction', back_populates='category', cascade="all, delete-orphan")
+    transactions = relationship(
+        'Transaction', back_populates='category', cascade="all, delete-orphan"
+    )
 
 
 class Transaction(Base):
@@ -36,10 +48,10 @@ class Transaction(Base):
     id = Column(Integer, primary_key=True)
     description = Column(String(200))
     amount = Column(Float, nullable=False)
-    date = Column(Date, default=date.today)
+    date = Column(Date, default=date.today, index=True)
     type = Column(String(10), nullable=False)
 
-    category_id = Column(Integer, ForeignKey('categories.id'), nullable=False)
+    category_id = Column(Integer, ForeignKey('categories.id'), nullable=False, index=True)
     category = relationship('Category', back_populates='transactions')
 
 
@@ -54,6 +66,37 @@ def get_session():
 def remove_session(exception=None):
     SessionLocal.remove()
 
+
+# ─── Error Handlers ─────────────────────────────────────────────────────────
+
+@app.errorhandler(404)
+def not_found(e):
+    return render_template('error.html', code=404, message="Sayfa bulunamadi"), 404
+
+
+@app.errorhandler(500)
+def server_error(e):
+    return render_template('error.html', code=500, message="Sunucu hatasi olustu"), 500
+
+
+# ─── Template Filters ───────────────────────────────────────────────────────
+
+@app.template_filter('tl')
+def turk_lirasi(value):
+    try:
+        return f"{float(value):,.2f} TL".replace(',', 'X').replace('.', ',').replace('X', '.')
+    except (TypeError, ValueError):
+        return "0,00 TL"
+
+
+@app.template_filter('tarih')
+def tarih_format(value):
+    if isinstance(value, (date, datetime)):
+        return value.strftime('%d.%m.%Y')
+    return str(value)
+
+
+# ─── Routes ──────────────────────────────────────────────────────────────────
 
 @app.route('/')
 def index():
@@ -96,7 +139,6 @@ def index():
         .all()
     )
 
-    # Kategori bazlı harcama dağılımı
     kategori_dagilim = (
         session.query(
             Category.name,
@@ -112,7 +154,6 @@ def index():
     gider_dagilim = [{'name': k.name, 'total': k.toplam} for k in kategori_dagilim if k.type == 'Gider']
     gelir_dagilim = [{'name': k.name, 'total': k.toplam} for k in kategori_dagilim if k.type == 'Gelir']
 
-    # Bu ayki gelir/gider
     bugun = date.today()
     bu_ay_gelir = (
         session.query(func.coalesce(func.sum(Transaction.amount), 0.0))
@@ -129,6 +170,9 @@ def index():
         .scalar()
     ) or 0.0
 
+    islem_sayisi = session.query(func.count(Transaction.id)).scalar() or 0
+    kategori_sayisi = session.query(func.count(Category.id)).scalar() or 0
+
     return render_template(
         'index.html',
         gelir_kategorileri=gelir_kategorileri,
@@ -142,6 +186,8 @@ def index():
         gelir_dagilim=gelir_dagilim,
         bu_ay_gelir=bu_ay_gelir,
         bu_ay_gider=bu_ay_gider,
+        islem_sayisi=islem_sayisi,
+        kategori_sayisi=kategori_sayisi,
     )
 
 
@@ -150,7 +196,6 @@ def islemler():
     session = get_session()
     categories = session.query(Category).order_by(Category.type.desc(), Category.name).all()
 
-    # Filtreler
     tur = request.args.get('tur', '')
     kategori_id = request.args.get('kategori', '')
     arama = request.args.get('arama', '').strip()
@@ -168,13 +213,31 @@ def islemler():
     if arama:
         query = query.filter(Transaction.description.ilike(f'%{arama}%'))
     if tarih_baslangic:
-        query = query.filter(Transaction.date >= datetime.strptime(tarih_baslangic, '%Y-%m-%d').date())
+        try:
+            query = query.filter(Transaction.date >= datetime.strptime(tarih_baslangic, '%Y-%m-%d').date())
+        except ValueError:
+            pass
     if tarih_bitis:
-        query = query.filter(Transaction.date <= datetime.strptime(tarih_bitis, '%Y-%m-%d').date())
+        try:
+            query = query.filter(Transaction.date <= datetime.strptime(tarih_bitis, '%Y-%m-%d').date())
+        except ValueError:
+            pass
 
     toplam = query.count()
     toplam_sayfa = max(1, (toplam + adet - 1) // adet)
     sayfa = max(1, min(sayfa, toplam_sayfa))
+
+    # Filtrelenmis toplam tutar
+    filtrelenmis_gelir = (
+        query.filter(Transaction.type == 'Gelir')
+        .with_entities(func.coalesce(func.sum(Transaction.amount), 0.0))
+        .scalar()
+    ) or 0.0
+    filtrelenmis_gider = (
+        query.filter(Transaction.type == 'Gider')
+        .with_entities(func.coalesce(func.sum(Transaction.amount), 0.0))
+        .scalar()
+    ) or 0.0
 
     islem_listesi = (
         query.order_by(Transaction.date.desc(), Transaction.id.desc())
@@ -195,6 +258,8 @@ def islemler():
         arama=arama,
         tarih_baslangic=tarih_baslangic,
         tarih_bitis=tarih_bitis,
+        filtrelenmis_gelir=filtrelenmis_gelir,
+        filtrelenmis_gider=filtrelenmis_gider,
     )
 
 
@@ -206,6 +271,8 @@ def kategori_ekle():
 
     if not ad:
         flash('Kategori adi gerekli.', 'danger')
+    elif len(ad) > 100:
+        flash('Kategori adi en fazla 100 karakter olabilir.', 'danger')
     elif tur not in {'Gelir', 'Gider'}:
         flash('Kategori turu seciniz.', 'danger')
     else:
@@ -213,10 +280,14 @@ def kategori_ekle():
         if var_olan:
             flash('Bu isimde bir kategori zaten var.', 'warning')
         else:
-            kategori = Category(name=ad, type=tur)
-            session.add(kategori)
-            session.commit()
-            flash('Kategori basariyla eklendi.', 'success')
+            try:
+                kategori = Category(name=ad, type=tur)
+                session.add(kategori)
+                session.commit()
+                flash('Kategori basariyla eklendi.', 'success')
+            except Exception:
+                session.rollback()
+                flash('Kategori eklenirken bir hata olustu.', 'danger')
 
     return redirect(url_for('index'))
 
@@ -226,9 +297,13 @@ def kategori_sil(kategori_id):
     session = get_session()
     kategori = session.query(Category).filter_by(id=kategori_id).first()
     if kategori:
-        session.delete(kategori)
-        session.commit()
-        flash(f'"{kategori.name}" kategorisi ve ilgili islemler silindi.', 'success')
+        try:
+            session.delete(kategori)
+            session.commit()
+            flash(f'"{kategori.name}" kategorisi ve ilgili islemler silindi.', 'success')
+        except Exception:
+            session.rollback()
+            flash('Kategori silinirken bir hata olustu.', 'danger')
     else:
         flash('Kategori bulunamadi.', 'danger')
     return redirect(url_for('index'))
@@ -258,6 +333,10 @@ def islem_ekle():
         flash('Tutar pozitif olmalidir.', 'danger')
         return redirect(url_for('index'))
 
+    if tutar_deger > 999_999_999:
+        flash('Tutar cok buyuk.', 'danger')
+        return redirect(url_for('index'))
+
     try:
         if tarih_str:
             tarih = datetime.strptime(tarih_str, '%Y-%m-%d').date()
@@ -267,16 +346,21 @@ def islem_ekle():
         flash('Tarih formati gecersiz.', 'danger')
         return redirect(url_for('index'))
 
-    islem = Transaction(
-        description=aciklama,
-        amount=tutar_deger,
-        date=tarih,
-        type=kategori.type,
-        category=kategori,
-    )
-    session.add(islem)
-    session.commit()
-    flash('Islem basariyla eklendi.', 'success')
+    try:
+        islem = Transaction(
+            description=aciklama if aciklama else None,
+            amount=tutar_deger,
+            date=tarih,
+            type=kategori.type,
+            category=kategori,
+        )
+        session.add(islem)
+        session.commit()
+        flash('Islem basariyla eklendi.', 'success')
+    except Exception:
+        session.rollback()
+        flash('Islem eklenirken bir hata olustu.', 'danger')
+
     return redirect(url_for('index'))
 
 
@@ -285,9 +369,13 @@ def islem_sil(islem_id):
     session = get_session()
     islem = session.query(Transaction).filter_by(id=islem_id).first()
     if islem:
-        session.delete(islem)
-        session.commit()
-        flash('Islem silindi.', 'success')
+        try:
+            session.delete(islem)
+            session.commit()
+            flash('Islem silindi.', 'success')
+        except Exception:
+            session.rollback()
+            flash('Islem silinirken bir hata olustu.', 'danger')
     else:
         flash('Islem bulunamadi.', 'danger')
     kaynak = request.form.get('kaynak', 'index')
@@ -295,6 +383,38 @@ def islem_sil(islem_id):
         return redirect(url_for('islemler'))
     return redirect(url_for('index'))
 
+
+# ─── CSV Export ──────────────────────────────────────────────────────────────
+
+@app.route('/export/csv')
+def export_csv():
+    session = get_session()
+    islemler = (
+        session.query(Transaction)
+        .order_by(Transaction.date.desc(), Transaction.id.desc())
+        .all()
+    )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(['Tarih', 'Kategori', 'Tur', 'Aciklama', 'Tutar (TL)'])
+
+    for islem in islemler:
+        writer.writerow([
+            islem.date.strftime('%d.%m.%Y'),
+            islem.category.name,
+            islem.type,
+            islem.description or '',
+            f"{islem.amount:.2f}".replace('.', ','),
+        ])
+
+    response = make_response(output.getvalue())
+    response.headers['Content-Type'] = 'text/csv; charset=utf-8'
+    response.headers['Content-Disposition'] = f'attachment; filename=butce_{date.today().strftime("%Y%m%d")}.csv'
+    return response
+
+
+# ─── API ─────────────────────────────────────────────────────────────────────
 
 @app.route('/api/istatistik')
 def api_istatistik():
@@ -316,10 +436,6 @@ def api_istatistik():
     })
 
 
-@app.template_filter('tl')
-def turk_lirasi(value):
-    return f"{value:,.2f} TL".replace(',', 'X').replace('.', ',').replace('X', '.')
-
-
 if __name__ == '__main__':
-    app.run(debug=True)
+    debug_mode = os.environ.get('FLASK_DEBUG', 'false').lower() == 'true'
+    app.run(debug=debug_mode)

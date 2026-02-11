@@ -1,639 +1,633 @@
-<!doctype html>
-<html lang="tr" data-bs-theme="light">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Butce Takip</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-    <style>
-      :root {
-        --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        --gradient-success: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
-        --gradient-danger: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
-        --gradient-info: linear-gradient(135deg, #2196f3 0%, #21cbf3 100%);
-        --card-shadow: 0 8px 32px rgba(0,0,0,0.08);
-        --card-hover-shadow: 0 12px 40px rgba(0,0,0,0.15);
-      }
+{% extends "base.html" %}
 
-      body {
-        background: #f0f2f5;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      }
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+{% endblock %}
 
-      .navbar {
-        background: var(--gradient-primary) !important;
-        box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
-      }
+{% block nav_buttons %}
+<a href="{{ url_for('islemler') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+  <i class="bi bi-list-ul me-1"></i>Tum Islemler
+</a>
+<a href="{{ url_for('export_csv') }}" class="btn btn-outline-light btn-sm rounded-pill px-3" title="CSV Indir">
+  <i class="bi bi-download me-1"></i>CSV
+</a>
+{% endblock %}
 
-      .navbar-brand { font-weight: 700; letter-spacing: -0.5px; }
+{% block content %}
 
-      .stat-card {
-        border: none;
-        border-radius: 16px;
-        box-shadow: var(--card-shadow);
-        transition: transform 0.2s, box-shadow 0.2s;
-        overflow: hidden;
-      }
-      .stat-card:hover {
-        transform: translateY(-4px);
-        box-shadow: var(--card-hover-shadow);
-      }
-
-      .stat-card .card-body { padding: 1.5rem; }
-
-      .stat-card .stat-icon {
-        width: 56px;
-        height: 56px;
-        border-radius: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 1.5rem;
-        color: #fff;
-        flex-shrink: 0;
-      }
-
-      .stat-card .stat-value {
-        font-size: 1.6rem;
-        font-weight: 800;
-        letter-spacing: -0.5px;
-        line-height: 1.2;
-      }
-
-      .stat-card .stat-label {
-        font-size: 0.82rem;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        opacity: 0.7;
-        font-weight: 600;
-      }
-
-      .card-section {
-        border: none;
-        border-radius: 16px;
-        box-shadow: var(--card-shadow);
-        background: #fff;
-      }
-
-      .card-section .card-header {
-        background: transparent;
-        border-bottom: 1px solid #eee;
-        padding: 1.2rem 1.5rem;
-        font-weight: 700;
-        font-size: 1rem;
-      }
-
-      .chart-container {
-        position: relative;
-        height: 280px;
-      }
-
-      .form-control:focus, .form-select:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-      }
-
-      .btn-gradient-primary {
-        background: var(--gradient-primary);
-        border: none;
-        color: #fff;
-        font-weight: 600;
-        border-radius: 10px;
-        padding: 0.6rem 1.2rem;
-        transition: opacity 0.2s, transform 0.1s;
-      }
-      .btn-gradient-primary:hover { opacity: 0.9; color: #fff; }
-      .btn-gradient-primary:active { transform: scale(0.97); }
-
-      .btn-gradient-success {
-        background: var(--gradient-success);
-        border: none;
-        color: #fff;
-        font-weight: 600;
-        border-radius: 10px;
-        padding: 0.6rem 1.2rem;
-      }
-      .btn-gradient-success:hover { opacity: 0.9; color: #fff; }
-
-      .transaction-item {
-        border: none;
-        border-bottom: 1px solid #f0f0f0;
-        padding: 1rem 1.5rem;
-        transition: background 0.15s;
-      }
-      .transaction-item:hover { background: #f8f9ff; }
-      .transaction-item:last-child { border-bottom: none; }
-
-      .badge-gelir {
-        background: rgba(17, 153, 142, 0.12);
-        color: #11998e;
-        font-weight: 600;
-      }
-      .badge-gider {
-        background: rgba(235, 51, 73, 0.12);
-        color: #eb3349;
-        font-weight: 600;
-      }
-
-      .category-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 12px;
-        border-radius: 20px;
-        font-size: 0.78rem;
-        font-weight: 600;
-      }
-
-      .empty-state {
-        padding: 2rem;
-        text-align: center;
-        color: #aaa;
-      }
-      .empty-state i { font-size: 2.5rem; margin-bottom: 0.5rem; display: block; }
-
-      .delete-btn {
-        opacity: 0;
-        transition: opacity 0.15s;
-      }
-      .transaction-item:hover .delete-btn { opacity: 1; }
-
-      @media (max-width: 768px) {
-        .stat-card .stat-value { font-size: 1.3rem; }
-        .chart-container { height: 220px; }
-      }
-
-      .fade-in {
-        animation: fadeIn 0.4s ease-out;
-      }
-      @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-    </style>
-  </head>
-  <body>
-
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
-      <div class="container">
-        <a class="navbar-brand" href="{{ url_for('index') }}">
-          <i class="bi bi-wallet2 me-2"></i>Butce Takip
-        </a>
-        <div class="d-flex align-items-center gap-3">
-          <a href="{{ url_for('islemler') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
-            <i class="bi bi-list-ul me-1"></i>Tum Islemler
-          </a>
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3 fade-in fade-in-delay-1">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="stat-icon" style="background: var(--gradient-primary);">
+            <i class="bi bi-piggy-bank"></i>
+          </div>
+          <div class="stat-label">Bakiye</div>
+        </div>
+        <div class="stat-value {{ 'text-success' if toplam_bakiye >= 0 else 'text-danger' }}">
+          {{ toplam_bakiye|tl }}
         </div>
       </div>
-    </nav>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3 fade-in fade-in-delay-1">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="stat-icon" style="background: var(--gradient-success);">
+            <i class="bi bi-graph-up-arrow"></i>
+          </div>
+          <div class="stat-label">Toplam Gelir</div>
+        </div>
+        <div class="stat-value text-success">{{ toplam_gelir|tl }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3 fade-in fade-in-delay-2">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="stat-icon" style="background: var(--gradient-danger);">
+            <i class="bi bi-graph-down-arrow"></i>
+          </div>
+          <div class="stat-label">Toplam Gider</div>
+        </div>
+        <div class="stat-value text-danger">{{ toplam_gider|tl }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3 fade-in fade-in-delay-3">
+    <div class="card stat-card h-100">
+      <div class="card-body">
+        <div class="d-flex align-items-center gap-3 mb-2">
+          <div class="stat-icon" style="background: var(--gradient-info);">
+            <i class="bi bi-calendar-month"></i>
+          </div>
+          <div class="stat-label">Bu Ay Net</div>
+        </div>
+        <div class="stat-value {{ 'text-success' if (bu_ay_gelir - bu_ay_gider) >= 0 else 'text-danger' }}">
+          {{ (bu_ay_gelir - bu_ay_gider)|tl }}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-    <div class="container pb-5">
+<!-- Mini Stats Bar -->
+<div class="row g-3 mb-4 fade-in fade-in-delay-2">
+  <div class="col-12">
+    <div class="card card-section">
+      <div class="card-body py-3">
+        <div class="row text-center">
+          <div class="col-4">
+            <div class="text-muted small fw-semibold text-uppercase">Toplam Islem</div>
+            <div class="fw-bold fs-5">{{ islem_sayisi }}</div>
+          </div>
+          <div class="col-4 border-start border-end">
+            <div class="text-muted small fw-semibold text-uppercase">Kategori</div>
+            <div class="fw-bold fs-5">{{ kategori_sayisi }}</div>
+          </div>
+          <div class="col-4">
+            <div class="text-muted small fw-semibold text-uppercase">Bu Ay Gider</div>
+            <div class="fw-bold fs-5 text-danger">{{ bu_ay_gider|tl }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-      <!-- Flash Messages -->
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          {% for kategori, mesaj in messages %}
-            <div class="alert alert-{{ kategori }} alert-dismissible fade show fade-in mb-3" role="alert">
-              <i class="bi bi-{% if kategori == 'success' %}check-circle{% elif kategori == 'danger' %}exclamation-triangle{% elif kategori == 'warning' %}exclamation-circle{% else %}info-circle{% endif %} me-2"></i>
-              {{ mesaj }}
-              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+<!-- Charts Row -->
+<div class="row g-4 mb-4 fade-in fade-in-delay-2">
+  <div class="col-lg-8">
+    <div class="card card-section h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-bar-chart-line me-2 text-primary"></i>Aylik Gelir / Gider</span>
+        <div class="btn-group btn-group-sm" id="chartTypeToggle">
+          <button type="button" class="btn btn-outline-primary active" data-type="bar">
+            <i class="bi bi-bar-chart"></i>
+          </button>
+          <button type="button" class="btn btn-outline-primary" data-type="line">
+            <i class="bi bi-graph-up"></i>
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        {% if aylik_ozet %}
+          <div class="chart-container">
+            <canvas id="aylikChart"></canvas>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <i class="bi bi-bar-chart"></i>
+            <p>Henuz islem kaydi yok</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card card-section h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-pie-chart me-2 text-danger"></i>Dagilim</span>
+        <div class="btn-group btn-group-sm" id="pieToggle">
+          <button type="button" class="btn btn-outline-danger btn-sm active" data-type="gider">Gider</button>
+          <button type="button" class="btn btn-outline-success btn-sm" data-type="gelir">Gelir</button>
+        </div>
+      </div>
+      <div class="card-body">
+        {% if gider_dagilim or gelir_dagilim %}
+          <div class="chart-container">
+            <canvas id="pieChart"></canvas>
+          </div>
+        {% else %}
+          <div class="empty-state">
+            <i class="bi bi-pie-chart"></i>
+            <p>Henuz kayit yok</p>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Forms + Transactions Row -->
+<div class="row g-4 mb-4 fade-in fade-in-delay-3">
+
+  <!-- Kategori Yonetimi -->
+  <div class="col-lg-4">
+    <div class="card card-section h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-tag me-2 text-primary"></i>Kategoriler</span>
+        <button class="btn btn-sm btn-outline-primary rounded-pill pulse" type="button" data-bs-toggle="collapse" data-bs-target="#kategoriForm">
+          <i class="bi bi-plus-lg"></i> Yeni
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="collapse mb-3" id="kategoriForm">
+          <form method="post" action="{{ url_for('kategori_ekle') }}" class="needs-validation" novalidate>
+            <div class="mb-2">
+              <input type="text" class="form-control form-control-sm" name="kategori_adi" placeholder="Kategori adi" maxlength="100" required>
+            </div>
+            <div class="mb-2">
+              <select class="form-select form-select-sm" name="kategori_turu" required>
+                <option value="" selected disabled>Tur secin</option>
+                <option value="Gelir">Gelir</option>
+                <option value="Gider">Gider</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-gradient-primary btn-sm w-100">
+              <i class="bi bi-check-lg me-1"></i>Kaydet
+            </button>
+          </form>
+          <hr>
+        </div>
+
+        {% if gelir_kategorileri or gider_kategorileri %}
+          {% if gelir_kategorileri %}
+            <div class="mb-2">
+              <small class="text-muted fw-bold text-uppercase">
+                <i class="bi bi-arrow-up-circle me-1"></i>Gelir ({{ gelir_kategorileri|length }})
+              </small>
+            </div>
+            {% for k in gelir_kategorileri %}
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="category-tag badge-gelir">
+                  <i class="bi bi-arrow-up-circle-fill"></i>{{ k.name }}
+                  <span class="badge bg-success bg-opacity-10 text-success ms-1" style="font-size: 0.65rem;">{{ k.transactions|length }}</span>
+                </span>
+                <form method="post" action="{{ url_for('kategori_sil', kategori_id=k.id) }}" class="d-inline"
+                      onsubmit="return confirm('Bu kategoriyi ve tum islemlerini silmek istediginize emin misiniz?')">
+                  <button class="btn btn-sm text-danger p-0 border-0 bg-transparent delete-btn" title="Sil">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </form>
+              </div>
+            {% endfor %}
+          {% endif %}
+          {% if gider_kategorileri %}
+            <div class="mb-2 {{ 'mt-3' if gelir_kategorileri }}">
+              <small class="text-muted fw-bold text-uppercase">
+                <i class="bi bi-arrow-down-circle me-1"></i>Gider ({{ gider_kategorileri|length }})
+              </small>
+            </div>
+            {% for k in gider_kategorileri %}
+              <div class="d-flex align-items-center justify-content-between mb-2">
+                <span class="category-tag badge-gider">
+                  <i class="bi bi-arrow-down-circle-fill"></i>{{ k.name }}
+                  <span class="badge bg-danger bg-opacity-10 text-danger ms-1" style="font-size: 0.65rem;">{{ k.transactions|length }}</span>
+                </span>
+                <form method="post" action="{{ url_for('kategori_sil', kategori_id=k.id) }}" class="d-inline"
+                      onsubmit="return confirm('Bu kategoriyi ve tum islemlerini silmek istediginize emin misiniz?')">
+                  <button class="btn btn-sm text-danger p-0 border-0 bg-transparent delete-btn" title="Sil">
+                    <i class="bi bi-trash3"></i>
+                  </button>
+                </form>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% else %}
+          <div class="empty-state">
+            <i class="bi bi-tags"></i>
+            <p>Henuz kategori yok</p>
+            <small class="text-muted">Yukaridaki "Yeni" butonuna tiklayin</small>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Islem Ekle -->
+  <div class="col-lg-4">
+    <div class="card card-section h-100">
+      <div class="card-header">
+        <i class="bi bi-plus-circle me-2 text-success"></i>Islem Ekle
+      </div>
+      <div class="card-body">
+        {% if gelir_kategorileri or gider_kategorileri %}
+        <form method="post" action="{{ url_for('islem_ekle') }}" class="needs-validation" novalidate>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Kategori</label>
+            <select class="form-select" name="kategori_id" id="kategoriSelect" required>
+              <option value="" selected disabled>Secin...</option>
+              {% if gelir_kategorileri %}
+                <optgroup label="Gelir">
+                  {% for k in gelir_kategorileri %}
+                    <option value="{{ k.id }}" data-type="Gelir">{{ k.name }}</option>
+                  {% endfor %}
+                </optgroup>
+              {% endif %}
+              {% if gider_kategorileri %}
+                <optgroup label="Gider">
+                  {% for k in gider_kategorileri %}
+                    <option value="{{ k.id }}" data-type="Gider">{{ k.name }}</option>
+                  {% endfor %}
+                </optgroup>
+              {% endif %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Tutar</label>
+            <div class="input-group">
+              <input type="number" step="0.01" min="0.01" max="999999999" class="form-control" name="tutar" placeholder="0,00" required>
+              <span class="input-group-text fw-semibold">TL</span>
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Tarih</label>
+            <input type="date" class="form-control" name="tarih" id="tarihInput">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Aciklama</label>
+            <input type="text" class="form-control" name="aciklama" placeholder="Opsiyonel" maxlength="200">
+          </div>
+          <button type="submit" class="btn btn-gradient-success w-100" id="islemSubmitBtn">
+            <i class="bi bi-plus-lg me-1"></i>Islem Ekle
+          </button>
+        </form>
+        {% else %}
+        <div class="empty-state">
+          <i class="bi bi-exclamation-circle"></i>
+          <p>Once kategori eklemelisiniz</p>
+          <small class="text-muted">Soldaki panelden kategori ekleyin</small>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Son Islemler -->
+  <div class="col-lg-4">
+    <div class="card card-section h-100">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-clock-history me-2 text-info"></i>Son Islemler</span>
+        <a href="{{ url_for('islemler') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
+          Tumu <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+      <div class="card-body p-0">
+        {% if son_islemler %}
+          {% for islem in son_islemler %}
+            <div class="transaction-item d-flex align-items-center justify-content-between">
+              <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center"
+                     style="width:40px; height:40px; flex-shrink:0;
+                            background: {{ 'rgba(17,153,142,0.1)' if islem.type == 'Gelir' else 'rgba(235,51,73,0.1)' }};">
+                  <i class="bi bi-{{ 'arrow-up' if islem.type == 'Gelir' else 'arrow-down' }}"
+                     style="color: {{ '#11998e' if islem.type == 'Gelir' else '#eb3349' }}; font-size: 1rem;"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold" style="font-size: 0.88rem;">{{ islem.category.name }}</div>
+                  <div class="text-muted" style="font-size: 0.72rem;">
+                    {{ islem.description or 'Aciklama yok' }} &middot; {{ islem.date|tarih }}
+                  </div>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <span class="fw-bold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}" style="font-size: 0.9rem;">
+                  {{ '+' if islem.type == 'Gelir' else '-' }}{{ islem.amount|tl }}
+                </span>
+                <form method="post" action="{{ url_for('islem_sil', islem_id=islem.id) }}" class="d-inline"
+                      onsubmit="return confirm('Bu islemi silmek istediginize emin misiniz?')">
+                  <button class="btn btn-sm text-danger p-0 border-0 bg-transparent delete-btn" title="Sil">
+                    <i class="bi bi-x-lg" style="font-size: 0.75rem;"></i>
+                  </button>
+                </form>
+              </div>
             </div>
           {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            <i class="bi bi-inbox"></i>
+            <p>Henuz islem eklenmedi</p>
+          </div>
         {% endif %}
-      {% endwith %}
-
-      <!-- Stat Cards -->
-      <div class="row g-3 mb-4 fade-in">
-        <div class="col-6 col-lg-3">
-          <div class="card stat-card h-100">
-            <div class="card-body">
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <div class="stat-icon" style="background: var(--gradient-primary);">
-                  <i class="bi bi-piggy-bank"></i>
-                </div>
-                <div class="stat-label">Bakiye</div>
-              </div>
-              <div class="stat-value {{ 'text-success' if toplam_bakiye >= 0 else 'text-danger' }}">
-                {{ toplam_bakiye|tl }}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6 col-lg-3">
-          <div class="card stat-card h-100">
-            <div class="card-body">
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <div class="stat-icon" style="background: var(--gradient-success);">
-                  <i class="bi bi-graph-up-arrow"></i>
-                </div>
-                <div class="stat-label">Toplam Gelir</div>
-              </div>
-              <div class="stat-value text-success">{{ toplam_gelir|tl }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6 col-lg-3">
-          <div class="card stat-card h-100">
-            <div class="card-body">
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <div class="stat-icon" style="background: var(--gradient-danger);">
-                  <i class="bi bi-graph-down-arrow"></i>
-                </div>
-                <div class="stat-label">Toplam Gider</div>
-              </div>
-              <div class="stat-value text-danger">{{ toplam_gider|tl }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6 col-lg-3">
-          <div class="card stat-card h-100">
-            <div class="card-body">
-              <div class="d-flex align-items-center gap-3 mb-2">
-                <div class="stat-icon" style="background: var(--gradient-info);">
-                  <i class="bi bi-calendar-month"></i>
-                </div>
-                <div class="stat-label">Bu Ay Net</div>
-              </div>
-              <div class="stat-value {{ 'text-success' if (bu_ay_gelir - bu_ay_gider) >= 0 else 'text-danger' }}">
-                {{ (bu_ay_gelir - bu_ay_gider)|tl }}
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
+    </div>
+  </div>
+</div>
 
-      <!-- Charts Row -->
-      <div class="row g-4 mb-4 fade-in">
-        <div class="col-lg-8">
-          <div class="card card-section h-100">
-            <div class="card-header d-flex align-items-center">
-              <i class="bi bi-bar-chart-line me-2 text-primary"></i>Aylik Gelir / Gider
-            </div>
-            <div class="card-body">
-              <div class="chart-container">
-                <canvas id="aylikChart"></canvas>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-lg-4">
-          <div class="card card-section h-100">
-            <div class="card-header d-flex align-items-center">
-              <i class="bi bi-pie-chart me-2 text-danger"></i>Gider Dagilimi
-            </div>
-            <div class="card-body">
-              {% if gider_dagilim %}
-                <div class="chart-container">
-                  <canvas id="giderPieChart"></canvas>
-                </div>
-              {% else %}
-                <div class="empty-state">
-                  <i class="bi bi-pie-chart"></i>
-                  <p>Henuz gider kaydi yok</p>
-                </div>
-              {% endif %}
-            </div>
-          </div>
-        </div>
+<!-- Aylik Ozet Tablosu -->
+<div class="row g-4 mb-4 fade-in fade-in-delay-3">
+  <div class="col-12">
+    <div class="card card-section">
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="bi bi-table me-2 text-primary"></i>Aylik Ozet Tablosu</span>
+        {% if aylik_ozet %}
+        <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">{{ aylik_ozet|length }} ay</span>
+        {% endif %}
       </div>
-
-      <!-- Forms + Transactions Row -->
-      <div class="row g-4 mb-4 fade-in">
-
-        <!-- Kategori Ekle -->
-        <div class="col-lg-4">
-          <div class="card card-section h-100">
-            <div class="card-header d-flex align-items-center justify-content-between">
-              <span><i class="bi bi-tag me-2 text-primary"></i>Kategoriler</span>
-              <button class="btn btn-sm btn-outline-primary rounded-pill" type="button" data-bs-toggle="collapse" data-bs-target="#kategoriForm">
-                <i class="bi bi-plus-lg"></i> Yeni
-              </button>
-            </div>
-            <div class="card-body">
-              <div class="collapse mb-3" id="kategoriForm">
-                <form method="post" action="{{ url_for('kategori_ekle') }}" class="needs-validation" novalidate>
-                  <div class="mb-2">
-                    <input type="text" class="form-control form-control-sm" name="kategori_adi" placeholder="Kategori adi" required>
-                  </div>
-                  <div class="mb-2">
-                    <select class="form-select form-select-sm" name="kategori_turu" required>
-                      <option value="" selected disabled>Tur secin</option>
-                      <option value="Gelir">Gelir</option>
-                      <option value="Gider">Gider</option>
-                    </select>
-                  </div>
-                  <button type="submit" class="btn btn-gradient-primary btn-sm w-100">Kaydet</button>
-                </form>
-                <hr>
-              </div>
-
-              {% if gelir_kategorileri or gider_kategorileri %}
-                {% if gelir_kategorileri %}
-                  <div class="mb-2">
-                    <small class="text-muted fw-bold text-uppercase">Gelir</small>
-                  </div>
-                  {% for k in gelir_kategorileri %}
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                      <span class="category-tag badge-gelir">
-                        <i class="bi bi-arrow-up-circle-fill"></i>{{ k.name }}
-                      </span>
-                      <form method="post" action="{{ url_for('kategori_sil', kategori_id=k.id) }}" class="d-inline" onsubmit="return confirm('Bu kategoriyi ve tum islemlerini silmek istediginize emin misiniz?')">
-                        <button class="btn btn-sm text-danger p-0 border-0 bg-transparent" title="Sil">
-                          <i class="bi bi-trash3"></i>
-                        </button>
-                      </form>
-                    </div>
-                  {% endfor %}
-                {% endif %}
-                {% if gider_kategorileri %}
-                  <div class="mb-2 {{ 'mt-3' if gelir_kategorileri }}">
-                    <small class="text-muted fw-bold text-uppercase">Gider</small>
-                  </div>
-                  {% for k in gider_kategorileri %}
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                      <span class="category-tag badge-gider">
-                        <i class="bi bi-arrow-down-circle-fill"></i>{{ k.name }}
-                      </span>
-                      <form method="post" action="{{ url_for('kategori_sil', kategori_id=k.id) }}" class="d-inline" onsubmit="return confirm('Bu kategoriyi ve tum islemlerini silmek istediginize emin misiniz?')">
-                        <button class="btn btn-sm text-danger p-0 border-0 bg-transparent" title="Sil">
-                          <i class="bi bi-trash3"></i>
-                        </button>
-                      </form>
-                    </div>
-                  {% endfor %}
-                {% endif %}
-              {% else %}
-                <div class="empty-state">
-                  <i class="bi bi-tags"></i>
-                  <p>Henuz kategori yok</p>
-                </div>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-
-        <!-- Islem Ekle -->
-        <div class="col-lg-4">
-          <div class="card card-section h-100">
-            <div class="card-header">
-              <i class="bi bi-plus-circle me-2 text-success"></i>Islem Ekle
-            </div>
-            <div class="card-body">
-              <form method="post" action="{{ url_for('islem_ekle') }}" class="needs-validation" novalidate>
-                <div class="mb-3">
-                  <label class="form-label fw-semibold small">Kategori</label>
-                  <select class="form-select" name="kategori_id" required>
-                    <option value="" selected disabled>Secin...</option>
-                    {% if gelir_kategorileri %}
-                      <optgroup label="Gelir">
-                        {% for k in gelir_kategorileri %}
-                          <option value="{{ k.id }}">{{ k.name }}</option>
-                        {% endfor %}
-                      </optgroup>
-                    {% endif %}
-                    {% if gider_kategorileri %}
-                      <optgroup label="Gider">
-                        {% for k in gider_kategorileri %}
-                          <option value="{{ k.id }}">{{ k.name }}</option>
-                        {% endfor %}
-                      </optgroup>
-                    {% endif %}
-                  </select>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label fw-semibold small">Tutar</label>
-                  <div class="input-group">
-                    <input type="number" step="0.01" min="0" class="form-control" name="tutar" placeholder="0,00" required>
-                    <span class="input-group-text">TL</span>
-                  </div>
-                </div>
-                <div class="mb-3">
-                  <label class="form-label fw-semibold small">Tarih</label>
-                  <input type="date" class="form-control" name="tarih">
-                </div>
-                <div class="mb-3">
-                  <label class="form-label fw-semibold small">Aciklama</label>
-                  <input type="text" class="form-control" name="aciklama" placeholder="Opsiyonel">
-                </div>
-                <button type="submit" class="btn btn-gradient-success w-100">
-                  <i class="bi bi-plus-lg me-1"></i>Islem Ekle
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-
-        <!-- Son Islemler -->
-        <div class="col-lg-4">
-          <div class="card card-section h-100">
-            <div class="card-header d-flex align-items-center justify-content-between">
-              <span><i class="bi bi-clock-history me-2 text-info"></i>Son Islemler</span>
-              <a href="{{ url_for('islemler') }}" class="btn btn-sm btn-outline-secondary rounded-pill">
-                Tumu <i class="bi bi-arrow-right"></i>
-              </a>
-            </div>
-            <div class="card-body p-0">
-              {% if son_islemler %}
-                {% for islem in son_islemler %}
-                  <div class="transaction-item d-flex align-items-center justify-content-between">
-                    <div class="d-flex align-items-center gap-3">
-                      <div class="rounded-circle d-flex align-items-center justify-content-center"
-                           style="width:38px; height:38px; flex-shrink:0;
-                                  background: {{ 'rgba(17,153,142,0.1)' if islem.type == 'Gelir' else 'rgba(235,51,73,0.1)' }};">
-                        <i class="bi bi-{{ 'arrow-up' if islem.type == 'Gelir' else 'arrow-down' }}"
-                           style="color: {{ '#11998e' if islem.type == 'Gelir' else '#eb3349' }}; font-size: 1rem;"></i>
-                      </div>
-                      <div>
-                        <div class="fw-semibold" style="font-size: 0.88rem;">{{ islem.category.name }}</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">
-                          {{ islem.description or 'Aciklama yok' }} &middot; {{ islem.date.strftime('%d.%m.%Y') }}
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Ay</th>
+                <th>Gelir</th>
+                <th>Gider</th>
+                <th>Net</th>
+                <th>Tasarruf Orani</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if aylik_ozet %}
+                {% for satir in aylik_ozet|reverse %}
+                  {% set net = satir.gelir|default(0) - satir.gider|default(0) %}
+                  {% set oran = ((net / satir.gelir * 100) if satir.gelir and satir.gelir > 0 else 0)|round(1) %}
+                  <tr>
+                    <td class="ps-4">
+                      <span class="fw-semibold">{{ satir.ay }}</span>
+                    </td>
+                    <td class="text-success fw-semibold">{{ satir.gelir|default(0)|tl }}</td>
+                    <td class="text-danger fw-semibold">{{ satir.gider|default(0)|tl }}</td>
+                    <td class="fw-bold {{ 'text-success' if net >= 0 else 'text-danger' }}">
+                      {{ '+' if net > 0 }}{{ net|tl }}
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-2">
+                        <div class="progress flex-grow-1" style="height: 8px; max-width: 120px; border-radius: 4px;">
+                          <div class="progress-bar {{ 'bg-success' if oran >= 0 else 'bg-danger' }}"
+                               style="width: {{ [oran|abs, 100]|min }}%; border-radius: 4px;"></div>
                         </div>
+                        <small class="fw-bold {{ 'text-success' if oran >= 0 else 'text-danger' }}">%{{ oran }}</small>
                       </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                      <span class="fw-bold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}" style="font-size: 0.9rem;">
-                        {{ '+' if islem.type == 'Gelir' else '-' }}{{ islem.amount|tl }}
-                      </span>
-                      <form method="post" action="{{ url_for('islem_sil', islem_id=islem.id) }}" class="d-inline">
-                        <button class="btn btn-sm text-danger p-0 border-0 bg-transparent delete-btn" title="Sil">
-                          <i class="bi bi-x-lg" style="font-size: 0.75rem;"></i>
-                        </button>
-                      </form>
-                    </div>
-                  </div>
+                    </td>
+                  </tr>
                 {% endfor %}
               {% else %}
-                <div class="empty-state">
-                  <i class="bi bi-inbox"></i>
-                  <p>Henuz islem eklenmedi</p>
-                </div>
+                <tr>
+                  <td colspan="5" class="text-center text-muted py-4">
+                    <i class="bi bi-inbox me-1"></i>Henuz kayitli islem yok.
+                  </td>
+                </tr>
               {% endif %}
-            </div>
-          </div>
+            </tbody>
+          </table>
         </div>
       </div>
-
-      <!-- Aylik Ozet Tablosu -->
-      <div class="row g-4 mb-4 fade-in">
-        <div class="col-12">
-          <div class="card card-section">
-            <div class="card-header d-flex align-items-center">
-              <i class="bi bi-table me-2 text-primary"></i>Aylik Ozet Tablosu
-            </div>
-            <div class="card-body p-0">
-              <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                  <thead class="table-light">
-                    <tr>
-                      <th class="ps-4">Ay</th>
-                      <th>Gelir</th>
-                      <th>Gider</th>
-                      <th>Net</th>
-                      <th>Tasarruf Orani</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% if aylik_ozet %}
-                      {% for satir in aylik_ozet %}
-                        {% set net = satir.gelir|default(0) - satir.gider|default(0) %}
-                        {% set oran = ((net / satir.gelir * 100) if satir.gelir and satir.gelir > 0 else 0)|round(1) %}
-                        <tr>
-                          <td class="ps-4 fw-semibold">{{ satir.ay }}</td>
-                          <td class="text-success fw-semibold">{{ satir.gelir|default(0)|tl }}</td>
-                          <td class="text-danger fw-semibold">{{ satir.gider|default(0)|tl }}</td>
-                          <td class="fw-bold {{ 'text-success' if net >= 0 else 'text-danger' }}">{{ net|tl }}</td>
-                          <td>
-                            <div class="d-flex align-items-center gap-2">
-                              <div class="progress flex-grow-1" style="height: 6px; max-width: 120px;">
-                                <div class="progress-bar {{ 'bg-success' if oran >= 0 else 'bg-danger' }}"
-                                     style="width: {{ [oran|abs, 100]|min }}%"></div>
-                              </div>
-                              <small class="fw-semibold {{ 'text-success' if oran >= 0 else 'text-danger' }}">%{{ oran }}</small>
-                            </div>
-                          </td>
-                        </tr>
-                      {% endfor %}
-                    {% else %}
-                      <tr>
-                        <td colspan="5" class="text-center text-muted py-4">Henuz kayitli islem yok.</td>
-                      </tr>
-                    {% endif %}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <footer class="text-center mt-4 mb-3">
-        <small class="text-muted">
-          <i class="bi bi-shield-lock me-1"></i>Verileriniz yerel SQLite veritabaninda saklanir.
-        </small>
-      </footer>
     </div>
+  </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-      // Form validation
-      (() => {
-        'use strict';
-        document.querySelectorAll('.needs-validation').forEach(form => {
-          form.addEventListener('submit', e => {
-            if (!form.checkValidity()) { e.preventDefault(); e.stopPropagation(); }
-            form.classList.add('was-validated');
-          }, false);
-        });
-      })();
+{% endblock %}
 
-      // Aylik Chart
-      const aylikData = {
-        labels: {{ aylik_ozet | map(attribute='ay') | list | tojson }},
-        gelir: {{ aylik_ozet | map(attribute='gelir') | list | tojson }},
-        gider: {{ aylik_ozet | map(attribute='gider') | list | tojson }}
-      };
+{% block extra_js %}
+<script>
+  // Set today's date as default
+  const tarihInput = document.getElementById('tarihInput');
+  if (tarihInput && !tarihInput.value) {
+    tarihInput.value = new Date().toISOString().split('T')[0];
+  }
 
-      if (aylikData.labels.length > 0) {
-        new Chart(document.getElementById('aylikChart'), {
-          type: 'bar',
-          data: {
-            labels: aylikData.labels,
-            datasets: [
-              {
-                label: 'Gelir',
-                data: aylikData.gelir,
-                backgroundColor: 'rgba(17, 153, 142, 0.7)',
-                borderColor: '#11998e',
-                borderWidth: 2,
-                borderRadius: 6,
-                borderSkipped: false,
-              },
-              {
-                label: 'Gider',
-                data: aylikData.gider,
-                backgroundColor: 'rgba(235, 51, 73, 0.7)',
-                borderColor: '#eb3349',
-                borderWidth: 2,
-                borderRadius: 6,
-                borderSkipped: false,
-              }
-            ]
+  // Dynamic submit button text based on category type
+  const kategoriSelect = document.getElementById('kategoriSelect');
+  const submitBtn = document.getElementById('islemSubmitBtn');
+  if (kategoriSelect && submitBtn) {
+    kategoriSelect.addEventListener('change', function() {
+      const selected = this.options[this.selectedIndex];
+      const type = selected.getAttribute('data-type');
+      if (type === 'Gelir') {
+        submitBtn.innerHTML = '<i class="bi bi-plus-lg me-1"></i>Gelir Ekle';
+        submitBtn.className = 'btn btn-gradient-success w-100';
+      } else if (type === 'Gider') {
+        submitBtn.innerHTML = '<i class="bi bi-dash-lg me-1"></i>Gider Ekle';
+        submitBtn.className = 'btn w-100 fw-600';
+        submitBtn.style.background = 'var(--gradient-danger)';
+        submitBtn.style.border = 'none';
+        submitBtn.style.color = '#fff';
+        submitBtn.style.fontWeight = '600';
+        submitBtn.style.borderRadius = '10px';
+      }
+    });
+  }
+
+  // ── Charts ────────────────────────────────────────────────────────────────
+
+  const aylikData = {
+    labels: {{ aylik_ozet | map(attribute='ay') | list | tojson }},
+    gelir: {{ aylik_ozet | map(attribute='gelir') | list | tojson }},
+    gider: {{ aylik_ozet | map(attribute='gider') | list | tojson }}
+  };
+
+  let aylikChart = null;
+
+  function createMainChart(type) {
+    const ctx = document.getElementById('aylikChart');
+    if (!ctx || aylikData.labels.length === 0) return;
+
+    if (aylikChart) aylikChart.destroy();
+
+    const isLine = type === 'line';
+
+    aylikChart = new Chart(ctx, {
+      type: type,
+      data: {
+        labels: aylikData.labels,
+        datasets: [
+          {
+            label: 'Gelir',
+            data: aylikData.gelir,
+            backgroundColor: isLine ? 'rgba(17, 153, 142, 0.1)' : 'rgba(17, 153, 142, 0.7)',
+            borderColor: '#11998e',
+            borderWidth: 2,
+            borderRadius: isLine ? 0 : 8,
+            borderSkipped: false,
+            fill: isLine,
+            tension: 0.4,
+            pointBackgroundColor: '#11998e',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointRadius: isLine ? 5 : 0,
+            pointHoverRadius: isLine ? 7 : 0,
           },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: 'top', labels: { usePointStyle: true, padding: 20 } }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                grid: { color: 'rgba(0,0,0,0.04)' },
-                ticks: {
-                  callback: v => v.toLocaleString('tr-TR') + ' TL'
-                }
-              },
-              x: { grid: { display: false } }
+          {
+            label: 'Gider',
+            data: aylikData.gider,
+            backgroundColor: isLine ? 'rgba(235, 51, 73, 0.1)' : 'rgba(235, 51, 73, 0.7)',
+            borderColor: '#eb3349',
+            borderWidth: 2,
+            borderRadius: isLine ? 0 : 8,
+            borderSkipped: false,
+            fill: isLine,
+            tension: 0.4,
+            pointBackgroundColor: '#eb3349',
+            pointBorderColor: '#fff',
+            pointBorderWidth: 2,
+            pointRadius: isLine ? 5 : 0,
+            pointHoverRadius: isLine ? 7 : 0,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: { usePointStyle: true, padding: 20, font: { weight: '600' } }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(0,0,0,0.8)',
+            padding: 12,
+            titleFont: { size: 13 },
+            bodyFont: { size: 12 },
+            callbacks: {
+              label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString('tr-TR') + ' TL'
             }
           }
-        });
-      }
-
-      // Gider Pie Chart
-      {% if gider_dagilim %}
-      const giderData = {{ gider_dagilim | tojson }};
-      const pieColors = [
-        '#eb3349', '#f45c43', '#ff6b6b', '#ee5a24', '#e17055',
-        '#d63031', '#fd79a8', '#e84393', '#6c5ce7', '#a29bfe'
-      ];
-      new Chart(document.getElementById('giderPieChart'), {
-        type: 'doughnut',
-        data: {
-          labels: giderData.map(d => d.name),
-          datasets: [{
-            data: giderData.map(d => d.total),
-            backgroundColor: pieColors.slice(0, giderData.length),
-            borderWidth: 2,
-            borderColor: '#fff',
-            hoverOffset: 8,
-          }]
         },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '65%',
-          plugins: {
-            legend: {
-              position: 'bottom',
-              labels: { usePointStyle: true, padding: 12, font: { size: 11 } }
+        scales: {
+          y: {
+            beginAtZero: true,
+            grid: { color: 'rgba(0,0,0,0.04)' },
+            ticks: {
+              callback: v => v.toLocaleString('tr-TR') + ' TL',
+              font: { size: 11 }
+            }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { font: { size: 11 } }
+          }
+        }
+      }
+    });
+  }
+
+  createMainChart('bar');
+
+  // Chart type toggle
+  document.querySelectorAll('#chartTypeToggle button').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('#chartTypeToggle button').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      createMainChart(this.dataset.type);
+    });
+  });
+
+  // ── Pie / Doughnut Chart ──────────────────────────────────────────────────
+
+  const giderData = {{ gider_dagilim | tojson }};
+  const gelirData = {{ gelir_dagilim | tojson }};
+
+  const giderColors = [
+    '#eb3349', '#f45c43', '#ff6b6b', '#ee5a24', '#e17055',
+    '#d63031', '#fd79a8', '#e84393', '#6c5ce7', '#a29bfe',
+    '#fab1a0', '#ff7675'
+  ];
+  const gelirColors = [
+    '#11998e', '#38ef7d', '#00b894', '#00cec9', '#55efc4',
+    '#81ecec', '#74b9ff', '#a29bfe', '#0984e3', '#6c5ce7',
+    '#00d2d3', '#1dd1a1'
+  ];
+
+  let pieChart = null;
+
+  function createPieChart(type) {
+    const ctx = document.getElementById('pieChart');
+    if (!ctx) return;
+    if (pieChart) pieChart.destroy();
+
+    const data = type === 'gider' ? giderData : gelirData;
+    const colors = type === 'gider' ? giderColors : gelirColors;
+
+    if (data.length === 0) {
+      pieChart = null;
+      ctx.parentElement.innerHTML = '<div class="empty-state"><i class="bi bi-pie-chart"></i><p>Kayit yok</p></div>';
+      return;
+    }
+
+    pieChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: data.map(d => d.name),
+        datasets: [{
+          data: data.map(d => d.total),
+          backgroundColor: colors.slice(0, data.length),
+          borderWidth: 3,
+          borderColor: document.documentElement.getAttribute('data-bs-theme') === 'dark' ? '#1a1a2e' : '#fff',
+          hoverOffset: 12,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '68%',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              usePointStyle: true, padding: 12,
+              font: { size: 11, weight: '500' }
+            }
+          },
+          tooltip: {
+            backgroundColor: 'rgba(0,0,0,0.8)',
+            padding: 12,
+            callbacks: {
+              label: ctx => {
+                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                const pct = ((ctx.parsed / total) * 100).toFixed(1);
+                return ctx.label + ': ' + ctx.parsed.toLocaleString('tr-TR') + ' TL (%' + pct + ')';
+              }
             }
           }
         }
-      });
-      {% endif %}
-    </script>
-  </body>
-</html>
+      }
+    });
+  }
+
+  createPieChart('gider');
+
+  document.querySelectorAll('#pieToggle button').forEach(btn => {
+    btn.addEventListener('click', function() {
+      document.querySelectorAll('#pieToggle button').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      createPieChart(this.dataset.type);
+    });
+  });
+</script>
+{% endblock %}

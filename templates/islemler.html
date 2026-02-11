@@ -1,264 +1,216 @@
-<!doctype html>
-<html lang="tr" data-bs-theme="light">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Tum Islemler - Butce Takip</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <style>
-      :root {
-        --gradient-primary: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-        --card-shadow: 0 8px 32px rgba(0,0,0,0.08);
-      }
+{% extends "base.html" %}
 
-      body {
-        background: #f0f2f5;
-        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      }
+{% block title %}Tum Islemler - Butce Takip{% endblock %}
 
-      .navbar {
-        background: var(--gradient-primary) !important;
-        box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
-      }
-      .navbar-brand { font-weight: 700; letter-spacing: -0.5px; }
+{% block nav_buttons %}
+<a href="{{ url_for('index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
+  <i class="bi bi-speedometer2 me-1"></i>Panel
+</a>
+<a href="{{ url_for('export_csv') }}" class="btn btn-outline-light btn-sm rounded-pill px-3" title="CSV Indir">
+  <i class="bi bi-download me-1"></i>CSV
+</a>
+{% endblock %}
 
-      .card-section {
-        border: none;
-        border-radius: 16px;
-        box-shadow: var(--card-shadow);
-        background: #fff;
-      }
-      .card-section .card-header {
-        background: transparent;
-        border-bottom: 1px solid #eee;
-        padding: 1.2rem 1.5rem;
-        font-weight: 700;
-      }
+{% block content %}
+<div class="fade-in">
 
-      .filter-bar {
-        background: #fff;
-        border-radius: 16px;
-        box-shadow: var(--card-shadow);
-        padding: 1.2rem 1.5rem;
-      }
-
-      .form-control:focus, .form-select:focus {
-        border-color: #667eea;
-        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-      }
-
-      .table th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; color: #888; font-weight: 600; }
-
-      .badge-gelir { background: rgba(17,153,142,0.12); color: #11998e; font-weight: 600; }
-      .badge-gider { background: rgba(235,51,73,0.12); color: #eb3349; font-weight: 600; }
-
-      .pagination .page-link {
-        border-radius: 8px;
-        margin: 0 2px;
-        border: none;
-        color: #667eea;
-      }
-      .pagination .page-item.active .page-link {
-        background: var(--gradient-primary);
-        border: none;
-      }
-
-      .empty-state {
-        padding: 3rem;
-        text-align: center;
-        color: #aaa;
-      }
-      .empty-state i { font-size: 3rem; margin-bottom: 0.5rem; display: block; }
-
-      .fade-in { animation: fadeIn 0.4s ease-out; }
-      @keyframes fadeIn {
-        from { opacity: 0; transform: translateY(10px); }
-        to { opacity: 1; transform: translateY(0); }
-      }
-    </style>
-  </head>
-  <body>
-
-    <nav class="navbar navbar-expand-lg navbar-dark mb-4">
-      <div class="container">
-        <a class="navbar-brand" href="{{ url_for('index') }}">
-          <i class="bi bi-wallet2 me-2"></i>Butce Takip
-        </a>
-        <div class="d-flex align-items-center gap-3">
-          <a href="{{ url_for('index') }}" class="btn btn-outline-light btn-sm rounded-pill px-3">
-            <i class="bi bi-speedometer2 me-1"></i>Panel
+  <!-- Filter Bar -->
+  <div class="filter-bar mb-4">
+    <form method="get" action="{{ url_for('islemler') }}">
+      <div class="row g-2 align-items-end">
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">
+            <i class="bi bi-search me-1"></i>Arama
+          </label>
+          <input type="text" class="form-control form-control-sm" name="arama" value="{{ arama }}" placeholder="Aciklamada ara...">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">
+            <i class="bi bi-funnel me-1"></i>Tur
+          </label>
+          <select class="form-select form-select-sm" name="tur">
+            <option value="">Tumu</option>
+            <option value="Gelir" {{ 'selected' if tur == 'Gelir' }}>Gelir</option>
+            <option value="Gider" {{ 'selected' if tur == 'Gider' }}>Gider</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">
+            <i class="bi bi-tag me-1"></i>Kategori
+          </label>
+          <select class="form-select form-select-sm" name="kategori">
+            <option value="">Tumu</option>
+            {% for k in kategoriler %}
+              <option value="{{ k.id }}" {{ 'selected' if kategori_id == k.id|string }}>{{ k.name }} ({{ k.type }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">
+            <i class="bi bi-calendar-event me-1"></i>Baslangic
+          </label>
+          <input type="date" class="form-control form-control-sm" name="tarih_baslangic" value="{{ tarih_baslangic }}">
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">
+            <i class="bi bi-calendar-check me-1"></i>Bitis
+          </label>
+          <input type="date" class="form-control form-control-sm" name="tarih_bitis" value="{{ tarih_bitis }}">
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-sm btn-gradient-primary flex-grow-1 rounded-pill">
+            <i class="bi bi-search me-1"></i>Filtrele
+          </button>
+          <a href="{{ url_for('islemler') }}" class="btn btn-sm btn-outline-secondary rounded-pill" title="Temizle">
+            <i class="bi bi-x-lg"></i>
           </a>
         </div>
       </div>
-    </nav>
+    </form>
+  </div>
 
-    <div class="container pb-5 fade-in">
-
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          {% for kategori, mesaj in messages %}
-            <div class="alert alert-{{ kategori }} alert-dismissible fade show mb-3" role="alert">
-              <i class="bi bi-{% if kategori == 'success' %}check-circle{% elif kategori == 'danger' %}exclamation-triangle{% else %}info-circle{% endif %} me-2"></i>
-              {{ mesaj }}
-              <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-          {% endfor %}
-        {% endif %}
-      {% endwith %}
-
-      <!-- Filter Bar -->
-      <div class="filter-bar mb-4">
-        <form method="get" action="{{ url_for('islemler') }}">
-          <div class="row g-2 align-items-end">
-            <div class="col-md-2">
-              <label class="form-label small fw-semibold">Arama</label>
-              <input type="text" class="form-control form-control-sm" name="arama" value="{{ arama }}" placeholder="Aciklamada ara...">
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small fw-semibold">Tur</label>
-              <select class="form-select form-select-sm" name="tur">
-                <option value="">Tumu</option>
-                <option value="Gelir" {{ 'selected' if tur == 'Gelir' }}>Gelir</option>
-                <option value="Gider" {{ 'selected' if tur == 'Gider' }}>Gider</option>
-              </select>
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small fw-semibold">Kategori</label>
-              <select class="form-select form-select-sm" name="kategori">
-                <option value="">Tumu</option>
-                {% for k in kategoriler %}
-                  <option value="{{ k.id }}" {{ 'selected' if kategori_id == k.id|string }}>{{ k.name }} ({{ k.type }})</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small fw-semibold">Baslangic</label>
-              <input type="date" class="form-control form-control-sm" name="tarih_baslangic" value="{{ tarih_baslangic }}">
-            </div>
-            <div class="col-md-2">
-              <label class="form-label small fw-semibold">Bitis</label>
-              <input type="date" class="form-control form-control-sm" name="tarih_bitis" value="{{ tarih_bitis }}">
-            </div>
-            <div class="col-md-2 d-flex gap-2">
-              <button type="submit" class="btn btn-sm btn-primary flex-grow-1 rounded-pill">
-                <i class="bi bi-search me-1"></i>Filtrele
-              </button>
-              <a href="{{ url_for('islemler') }}" class="btn btn-sm btn-outline-secondary rounded-pill" title="Temizle">
-                <i class="bi bi-x-lg"></i>
-              </a>
-            </div>
-          </div>
-        </form>
-      </div>
-
-      <!-- Results -->
+  <!-- Summary Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
       <div class="card card-section">
-        <div class="card-header d-flex align-items-center justify-content-between">
-          <span><i class="bi bi-list-ul me-2 text-primary"></i>Islemler</span>
-          <span class="badge bg-secondary rounded-pill">{{ toplam }} kayit</span>
-        </div>
-        <div class="card-body p-0">
-          {% if islemler %}
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th class="ps-4">Tarih</th>
-                    <th>Kategori</th>
-                    <th>Aciklama</th>
-                    <th>Tur</th>
-                    <th class="text-end">Tutar</th>
-                    <th class="text-center" style="width: 50px;"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for islem in islemler %}
-                    <tr>
-                      <td class="ps-4">
-                        <span class="fw-semibold">{{ islem.date.strftime('%d.%m.%Y') }}</span>
-                      </td>
-                      <td>
-                        <span class="badge rounded-pill {{ 'badge-gelir' if islem.type == 'Gelir' else 'badge-gider' }}">
-                          <i class="bi bi-{{ 'arrow-up-circle' if islem.type == 'Gelir' else 'arrow-down-circle' }} me-1"></i>
-                          {{ islem.category.name }}
-                        </span>
-                      </td>
-                      <td class="text-muted">{{ islem.description or '-' }}</td>
-                      <td>
-                        <small class="fw-semibold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}">
-                          {{ islem.type }}
-                        </small>
-                      </td>
-                      <td class="text-end">
-                        <span class="fw-bold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}">
-                          {{ '+' if islem.type == 'Gelir' else '-' }}{{ islem.amount|tl }}
-                        </span>
-                      </td>
-                      <td class="text-center">
-                        <form method="post" action="{{ url_for('islem_sil', islem_id=islem.id) }}" class="d-inline"
-                              onsubmit="return confirm('Bu islemi silmek istediginize emin misiniz?')">
-                          <input type="hidden" name="kaynak" value="islemler">
-                          <button class="btn btn-sm text-danger border-0 bg-transparent p-1" title="Sil">
-                            <i class="bi bi-trash3"></i>
-                          </button>
-                        </form>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-
-            <!-- Pagination -->
-            {% if toplam_sayfa > 1 %}
-              <div class="d-flex justify-content-center py-3">
-                <nav>
-                  <ul class="pagination pagination-sm mb-0">
-                    {% if sayfa > 1 %}
-                      <li class="page-item">
-                        <a class="page-link" href="{{ url_for('islemler', sayfa=sayfa-1, tur=tur, kategori=kategori_id, arama=arama, tarih_baslangic=tarih_baslangic, tarih_bitis=tarih_bitis) }}">
-                          <i class="bi bi-chevron-left"></i>
-                        </a>
-                      </li>
-                    {% endif %}
-                    {% for p in range(1, toplam_sayfa + 1) %}
-                      {% if p == sayfa or (p >= sayfa - 2 and p <= sayfa + 2) or p == 1 or p == toplam_sayfa %}
-                        {% if p == sayfa %}
-                          <li class="page-item active"><span class="page-link">{{ p }}</span></li>
-                        {% else %}
-                          <li class="page-item">
-                            <a class="page-link" href="{{ url_for('islemler', sayfa=p, tur=tur, kategori=kategori_id, arama=arama, tarih_baslangic=tarih_baslangic, tarih_bitis=tarih_bitis) }}">{{ p }}</a>
-                          </li>
-                        {% endif %}
-                      {% elif p == sayfa - 3 or p == sayfa + 3 %}
-                        <li class="page-item disabled"><span class="page-link">...</span></li>
-                      {% endif %}
-                    {% endfor %}
-                    {% if sayfa < toplam_sayfa %}
-                      <li class="page-item">
-                        <a class="page-link" href="{{ url_for('islemler', sayfa=sayfa+1, tur=tur, kategori=kategori_id, arama=arama, tarih_baslangic=tarih_baslangic, tarih_bitis=tarih_bitis) }}">
-                          <i class="bi bi-chevron-right"></i>
-                        </a>
-                      </li>
-                    {% endif %}
-                  </ul>
-                </nav>
-              </div>
-            {% endif %}
-
-          {% else %}
-            <div class="empty-state">
-              <i class="bi bi-inbox"></i>
-              <p class="mb-1 fw-semibold">Islem bulunamadi</p>
-              <small>Filtreleri degistirmeyi deneyin veya yeni islem ekleyin.</small>
-            </div>
-          {% endif %}
+        <div class="card-body py-3 text-center">
+          <div class="text-muted small fw-semibold text-uppercase mb-1">Filtrelenen Kayit</div>
+          <div class="fw-bold fs-4">{{ toplam }}</div>
         </div>
       </div>
-
     </div>
+    <div class="col-md-4">
+      <div class="card card-section">
+        <div class="card-body py-3 text-center">
+          <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Gelir</div>
+          <div class="fw-bold fs-4 text-success">{{ filtrelenmis_gelir|tl }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card card-section">
+        <div class="card-body py-3 text-center">
+          <div class="text-muted small fw-semibold text-uppercase mb-1">Toplam Gider</div>
+          <div class="fw-bold fs-4 text-danger">{{ filtrelenmis_gider|tl }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  </body>
-</html>
+  <!-- Results -->
+  <div class="card card-section">
+    <div class="card-header d-flex align-items-center justify-content-between">
+      <span><i class="bi bi-list-ul me-2 text-primary"></i>Islemler</span>
+      <div class="d-flex align-items-center gap-2">
+        {% if tur or kategori_id or arama or tarih_baslangic or tarih_bitis %}
+          <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">
+            <i class="bi bi-funnel-fill me-1"></i>Filtreli
+          </span>
+        {% endif %}
+        <span class="badge bg-secondary rounded-pill">{{ toplam }} kayit</span>
+      </div>
+    </div>
+    <div class="card-body p-0">
+      {% if islemler %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th class="ps-4">Tarih</th>
+                <th>Kategori</th>
+                <th>Aciklama</th>
+                <th>Tur</th>
+                <th class="text-end">Tutar</th>
+                <th class="text-center" style="width: 50px;"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for islem in islemler %}
+                <tr>
+                  <td class="ps-4">
+                    <span class="fw-semibold">{{ islem.date|tarih }}</span>
+                  </td>
+                  <td>
+                    <span class="badge rounded-pill {{ 'badge-gelir' if islem.type == 'Gelir' else 'badge-gider' }}">
+                      <i class="bi bi-{{ 'arrow-up-circle' if islem.type == 'Gelir' else 'arrow-down-circle' }} me-1"></i>
+                      {{ islem.category.name }}
+                    </span>
+                  </td>
+                  <td class="text-muted">{{ islem.description or '-' }}</td>
+                  <td>
+                    <small class="fw-semibold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}">
+                      {{ islem.type }}
+                    </small>
+                  </td>
+                  <td class="text-end">
+                    <span class="fw-bold {{ 'text-success' if islem.type == 'Gelir' else 'text-danger' }}">
+                      {{ '+' if islem.type == 'Gelir' else '-' }}{{ islem.amount|tl }}
+                    </span>
+                  </td>
+                  <td class="text-center">
+                    <form method="post" action="{{ url_for('islem_sil', islem_id=islem.id) }}" class="d-inline"
+                          onsubmit="return confirm('Bu islemi silmek istediginize emin misiniz?')">
+                      <input type="hidden" name="kaynak" value="islemler">
+                      <button class="btn btn-sm text-danger border-0 bg-transparent p-1" title="Sil">
+                        <i class="bi bi-trash3"></i>
+                      </button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if toplam_sayfa > 1 %}
+          <div class="d-flex justify-content-between align-items-center py-3 px-4">
+            <small class="text-muted">
+              Sayfa {{ sayfa }} / {{ toplam_sayfa }}
+            </small>
+            <nav>
+              <ul class="pagination pagination-sm mb-0">
+                {% if sayfa > 1 %}
+                  <li class="page-item">
+                    <a class="page-link" href="{{ url_for('islemler', sayfa=sayfa-1, tur=tur, kategori=kategori_id, arama=arama, tarih_baslangic=tarih_baslangic, tarih_bitis=tarih_bitis) }}">
+                      <i class="bi bi-chevron-left"></i>
+                    </a>
+                  </li>
+                {% endif %}
+                {% for p in range(1, toplam_sayfa + 1) %}
+                  {% if p == sayfa or (p >= sayfa - 2 and p <= sayfa + 2) or p == 1 or p == toplam_sayfa %}
+                    {% if p == sayfa %}
+                      <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+                    {% else %}
+                      <li class="page-item">
+                        <a class="page-link" href="{{ url_for('islemler', sayfa=p, tur=tur, kategori=kategori_id, arama=arama, tarih_baslangic=tarih_baslangic, tarih_bitis=tarih_bitis) }}">{{ p }}</a>
+                      </li>
+                    {% endif %}
+                  {% elif p == sayfa - 3 or p == sayfa + 3 %}
+                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                  {% endif %}
+                {% endfor %}
+                {% if sayfa < toplam_sayfa %}
+                  <li class="page-item">
+                    <a class="page-link" href="{{ url_for('islemler', sayfa=sayfa+1, tur=tur, kategori=kategori_id, arama=arama, tarih_baslangic=tarih_baslangic, tarih_bitis=tarih_bitis) }}">
+                      <i class="bi bi-chevron-right"></i>
+                    </a>
+                  </li>
+                {% endif %}
+              </ul>
+            </nav>
+          </div>
+        {% endif %}
+
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-inbox"></i>
+          <p class="mb-1 fw-semibold">Islem bulunamadi</p>
+          <small>Filtreleri degistirmeyi deneyin veya yeni islem ekleyin.</small>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
